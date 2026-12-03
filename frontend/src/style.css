@@ -175,5 +175,7 @@ header { margin-bottom:0; }
 @media (max-width:560px) { .style-toggle { margin-left:0; } .chars { display:none; } .titles li { gap:8px; } }
 
 .form { flex-wrap:nowrap; }
-.dd-list { max-height:300px; overflow-y:auto; }
+.dd-list { overflow-y:auto; }
+.dd-list.up { top:auto; bottom:calc(100% + 8px); animation-name:dd-in-up; }
+@keyframes dd-in-up { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
 @media (max-width:560px) { .form-row:first-child > button { flex:1 1 100%; justify-content:center; } }

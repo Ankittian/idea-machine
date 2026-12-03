@@ -75,8 +75,22 @@ function savePref(key, value) {
 function Dropdown({ label, value, onChange, options }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [place, setPlace] = useState({ up: false, maxH: 300 });
   const ref = useRef(null);
   const selected = options.findIndex((o) => o.value === value);
+
+  // Open below the button, or above it when the page doesn't leave enough room underneath.
+  const show = () => {
+    const r = ref.current.getBoundingClientRect();
+    const stage = document.querySelector(".stage")?.getBoundingClientRect().bottom ?? Infinity;
+    const below = Math.min(window.innerHeight, stage) - r.bottom - 16;
+    const above = r.top - 16;
+    const needed = options.length * 40 + 16;
+    const up = below < needed && above > below;
+    setPlace({ up, maxH: Math.max(120, Math.min(300, up ? above : below)) });
+    setActive(selected);
+    setOpen(true);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -95,10 +109,7 @@ function Dropdown({ label, value, onChange, options }) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const d = e.key === "ArrowDown" ? 1 : -1;
-      if (!open) {
-        setActive(selected);
-        return setOpen(true);
-      }
+      if (!open) return show();
       setActive((a) => (a + d + options.length) % options.length);
     }
     if ((e.key === "Enter" || e.key === " ") && open) {
@@ -115,10 +126,7 @@ function Dropdown({ label, value, onChange, options }) {
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => {
-          setActive(selected);
-          setOpen((o) => !o);
-        }}
+        onClick={() => (open ? setOpen(false) : show())}
       >
         {options[selected]?.label}
         <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true" className={open ? "flip" : ""}>
@@ -126,7 +134,12 @@ function Dropdown({ label, value, onChange, options }) {
         </svg>
       </button>
       {open && (
-        <ul className="dd-list" role="listbox" aria-label={label}>
+        <ul
+          className={"dd-list" + (place.up ? " up" : "")}
+          style={{ maxHeight: place.maxH }}
+          role="listbox"
+          aria-label={label}
+        >
           {options.map((o, i) => (
             <li
               key={o.value}
