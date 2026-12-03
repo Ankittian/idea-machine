@@ -20,13 +20,27 @@
 - Optional TMDB key for full film posters, recommendations and plot facts
 - Responsive layout
 
-| Film mode | Results |
-| :---: | :---: |
-| <img src="docs/film-mode.jpg" alt="Film mode with movie posters" width="420"> | <img src="docs/results.jpg" alt="Generated titles, description and hashtags" width="420"> |
+### Tell it what you're making
+
+Pick the type, video format, tone and language, and paste a few of your best past titles so the new ones sound like your channel.
 
 <div align="center">
-<img src="docs/mobile.jpg" alt="Mobile layout" width="260">
+<img src="docs/options.jpg" alt="Type, format, tone, language and channel style inputs" width="860">
 </div>
+
+### Ranked results, with reasons
+
+Each title is scored and shown with its character count. The page also shows which context the model used, such as topic facts, YouTube data and your style.
+
+<div align="center">
+<img src="docs/results.jpg" alt="Ranked titles with scores, description and hashtags" width="640">
+</div>
+
+### Films and phones
+
+| Film mode | Mobile |
+| :---: | :---: |
+| <img src="docs/film-mode.jpg" alt="Film mode with movie posters" width="520"> | <img src="docs/mobile.jpg" alt="Mobile layout" width="220"> |
 
 ## Installation
 
