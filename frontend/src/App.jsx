@@ -293,6 +293,8 @@ export default function App() {
                 key={i}
                 className={"card" + (d === 0 ? " active" : "")}
                 onClick={() => setIdx(i)}
+                tabIndex={abs > 2 ? -1 : 0}
+                aria-hidden={abs > 2}
                 style={{
                   transform: `translateX(${d * 58}%) translateZ(${-abs * 110}px) rotateY(${-d * 22}deg) scale(${1 - abs * 0.05})`,
                   zIndex: 10 - abs,
