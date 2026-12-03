@@ -11,19 +11,35 @@ class Provider:
 
 
 class OpenAICompatible(Provider):
+    # Flipped off for the rest of the process if the provider rejects JSON mode.
+    json_mode = True
+
     async def complete(self, system, user):
-        async with httpx.AsyncClient(timeout=90) as c:
+        body = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "temperature": 0.9,
+        }
+        async with httpx.AsyncClient(timeout=120) as c:
+            if OpenAICompatible.json_mode:
+                r = await c.post(
+                    f"{self.base_url}/chat/completions",
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    json={**body, "response_format": {"type": "json_object"}},
+                )
+                # Some OpenAI-compatible servers don't support JSON mode: retry without it.
+                if r.status_code == 400 and "response_format" in r.text:
+                    OpenAICompatible.json_mode = False
+                else:
+                    r.raise_for_status()
+                    return r.json()["choices"][0]["message"]["content"]
             r = await c.post(
                 f"{self.base_url}/chat/completions",
                 headers={"Authorization": f"Bearer {self.api_key}"},
-                json={
-                    "model": self.model,
-                    "messages": [
-                        {"role": "system", "content": system},
-                        {"role": "user", "content": user},
-                    ],
-                    "temperature": 0.9,
-                },
+                json=body,
             )
             r.raise_for_status()
             return r.json()["choices"][0]["message"]["content"]
@@ -31,13 +47,13 @@ class OpenAICompatible(Provider):
 
 class Anthropic(Provider):
     async def complete(self, system, user):
-        async with httpx.AsyncClient(timeout=90) as c:
+        async with httpx.AsyncClient(timeout=120) as c:
             r = await c.post(
                 f"{self.base_url}/v1/messages",
                 headers={"x-api-key": self.api_key, "anthropic-version": "2023-06-01"},
                 json={
                     "model": self.model,
-                    "max_tokens": 1500,
+                    "max_tokens": 4000,
                     "system": system,
                     "messages": [{"role": "user", "content": user}],
                 },

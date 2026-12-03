@@ -73,10 +73,29 @@ async def film_covers(term: str, trending: bool) -> list[dict]:
 
 
 async def facts(term: str) -> str:
-    """One line of real film facts to ground the AI prompt, or '' if no match."""
+    """Real film facts to ground the AI prompt, or '' if no match."""
     hit = await _search_first(term)
     if not hit:
         return ""
-    year = (hit.get("release_date") or "")[:4]
-    overview = (hit.get("overview") or "").strip()
-    return f'Likely match: "{hit.get("title")}" ({year}). Plot: {overview}'[:700]
+    m = await _get(f"/movie/{hit['id']}", append_to_response="credits,keywords")
+    year = (m.get("release_date") or "")[:4]
+    lines = [f'Film: "{m.get("title")}"' + (f" ({year})" if year else "")]
+    if m.get("tagline"):
+        lines.append(f'Tagline: {m["tagline"]}')
+    genres = [g["name"] for g in m.get("genres", [])]
+    if genres:
+        lines.append("Genres: " + ", ".join(genres))
+    crew = m.get("credits", {}).get("crew", [])
+    directors = [p["name"] for p in crew if p.get("job") == "Director"]
+    if directors:
+        lines.append("Director: " + ", ".join(directors))
+    cast = [p["name"] for p in m.get("credits", {}).get("cast", [])[:5]]
+    if cast:
+        lines.append("Top cast: " + ", ".join(cast))
+    kws = [k["name"] for k in m.get("keywords", {}).get("keywords", [])[:10]]
+    if kws:
+        lines.append("Keywords: " + ", ".join(kws))
+    overview = (m.get("overview") or "").strip()
+    if overview:
+        lines.append("Plot: " + overview[:600])
+    return "\n".join(lines)
