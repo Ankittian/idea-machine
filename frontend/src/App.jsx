@@ -18,6 +18,134 @@ const ART = [
 
 const DEFAULT_TERM = { song: "billboard hits", film: "oscar best picture" };
 
+const KINDS = [
+  { value: "song", label: "Song" },
+  { value: "film", label: "Film" },
+];
+const TONES = [
+  { value: "hype", label: "Hype" },
+  { value: "emotional", label: "Emotional" },
+  { value: "analytical", label: "Analytical" },
+];
+
+// Keep in sync with FORMATS in backend/main.py.
+const FORMATS = {
+  song: [
+    { value: "auto", label: "Any format" },
+    { value: "reaction", label: "Reaction" },
+    { value: "review", label: "Review" },
+    { value: "explained", label: "Meaning explained" },
+    { value: "lyrics", label: "Lyric video" },
+    { value: "cover", label: "Cover" },
+    { value: "edit", label: "Edit / visualizer" },
+    { value: "shorts", label: "YouTube Short" },
+  ],
+  film: [
+    { value: "auto", label: "Any format" },
+    { value: "review", label: "Review" },
+    { value: "ending", label: "Ending explained" },
+    { value: "reaction", label: "Reaction" },
+    { value: "trailer", label: "Trailer breakdown" },
+    { value: "recap", label: "Recap" },
+    { value: "edit", label: "Fan edit" },
+    { value: "shorts", label: "YouTube Short" },
+  ],
+};
+const LANGUAGES = ["English", "Hinglish", "Hindi", "Spanish", "Portuguese", "French", "German", "Indonesian", "Japanese", "Korean"].map(
+  (l) => ({ value: l, label: l }),
+);
+
+// Per-browser preferences. Storage can be unavailable (private mode), so never let it throw.
+function loadPref(key, fallback) {
+  try {
+    return localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function savePref(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* ignore */
+  }
+}
+
+// Glass dropdown that replaces the native <select> (whose popup can't be themed).
+function Dropdown({ label, value, onChange, options }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const ref = useRef(null);
+  const selected = options.findIndex((o) => o.value === value);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
+  const choose = (i) => {
+    onChange(options[i].value);
+    setOpen(false);
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === "Escape") return setOpen(false);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const d = e.key === "ArrowDown" ? 1 : -1;
+      if (!open) {
+        setActive(selected);
+        return setOpen(true);
+      }
+      setActive((a) => (a + d + options.length) % options.length);
+    }
+    if ((e.key === "Enter" || e.key === " ") && open) {
+      e.preventDefault();
+      choose(active);
+    }
+  };
+
+  return (
+    <div className="dd" ref={ref} onKeyDown={onKeyDown}>
+      <button
+        type="button"
+        className="dd-btn"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => {
+          setActive(selected);
+          setOpen((o) => !o);
+        }}
+      >
+        {options[selected]?.label}
+        <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true" className={open ? "flip" : ""}>
+          <path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <ul className="dd-list" role="listbox" aria-label={label}>
+          {options.map((o, i) => (
+            <li
+              key={o.value}
+              role="option"
+              aria-selected={o.value === value}
+              className={(i === active ? "hot " : "") + (o.value === value ? "sel" : "")}
+              onPointerEnter={() => setActive(i)}
+              onClick={() => choose(i)}
+            >
+              {o.label}
+              {o.value === value && <span aria-hidden="true">✓</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function useCopy() {
   const [flash, setFlash] = useState("");
   const copy = async (key, text) => {
@@ -36,6 +164,10 @@ export default function App() {
   const [topic, setTopic] = useState("");
   const [kind, setKind] = useState("song");
   const [tone, setTone] = useState("hype");
+  const [format, setFormat] = useState("auto");
+  const [language, setLanguage] = useState(() => loadPref("im-language", "English"));
+  const [style, setStyle] = useState(() => loadPref("im-style", ""));
+  const [showStyle, setShowStyle] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [out, setOut] = useState(null);
@@ -46,6 +178,12 @@ export default function App() {
   const drag = useRef(null);
 
   const reqId = useRef(0);
+
+  // Each type has its own formats, so reset when switching Song <-> Film.
+  useEffect(() => setFormat("auto"), [kind]);
+  // Language and channel style are per-person preferences: remember them in this browser.
+  useEffect(() => savePref("im-language", language), [language]);
+  useEffect(() => savePref("im-style", style), [style]);
 
   // Covers follow the Song/Film switch and the topic being typed (debounced).
   // With no topic yet, show popular picks for the chosen kind.
@@ -101,7 +239,7 @@ export default function App() {
       const r = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic, kind, tone }),
+        body: JSON.stringify({ topic, kind, tone, format, language, style }),
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(data.detail || "Request failed");
@@ -178,31 +316,54 @@ export default function App() {
 
         <form onSubmit={run} className="glass form relative">
           <ShineBorder shineColor={["#ffd28a", "#ff6a3d", "#fff3c4"]} borderWidth={1.5} duration={10} />
-          <input
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            placeholder="e.g. The Weeknd – Blinding Lights"
-            required
-          />
-          <select value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="song">Song</option>
-            <option value="film">Film</option>
-          </select>
-          <select value={tone} onChange={(e) => setTone(e.target.value)}>
-            <option value="hype">Hype</option>
-            <option value="emotional">Emotional</option>
-            <option value="analytical">Analytical</option>
-          </select>
-          <ShimmerButton
-            type="submit"
-            disabled={loading}
-            className="go-shimmer disabled:opacity-60"
-            background="rgba(60, 20, 5, 0.9)"
-            shimmerColor="#ffd28a"
-            borderRadius="18px"
-          >
-            {loading ? "Thinking…" : "Generate"}
-          </ShimmerButton>
+          <div className="form-row">
+            <input
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              placeholder="e.g. The Weeknd – Blinding Lights"
+              aria-label="Song or film"
+              required
+            />
+            <ShimmerButton
+              type="submit"
+              disabled={loading}
+              className="go-shimmer disabled:opacity-60"
+              background="rgba(60, 20, 5, 0.9)"
+              shimmerColor="#ffd28a"
+              borderRadius="18px"
+            >
+              {loading ? "Thinking…" : "Generate"}
+            </ShimmerButton>
+          </div>
+          <div className="form-row opts">
+            <Dropdown label="Type" value={kind} onChange={setKind} options={KINDS} />
+            <Dropdown label="Format" value={format} onChange={setFormat} options={FORMATS[kind]} />
+            <Dropdown label="Tone" value={tone} onChange={setTone} options={TONES} />
+            <Dropdown label="Language" value={language} onChange={setLanguage} options={LANGUAGES} />
+            <button
+              type="button"
+              className={"style-toggle" + (style.trim() ? " on" : "")}
+              aria-expanded={showStyle}
+              onClick={() => setShowStyle((s) => !s)}
+            >
+              {style.trim() ? "✓ Channel style" : "+ Channel style"}
+            </button>
+          </div>
+          {showStyle && (
+            <div className="style-box">
+              <label htmlFor="style">
+                Paste 3 to 5 of your best-performing titles, one per line. Titles are matched to your voice. Saved in this browser.
+              </label>
+              <textarea
+                id="style"
+                rows={4}
+                maxLength={1500}
+                value={style}
+                onChange={(e) => setStyle(e.target.value)}
+                placeholder={"I Cried Watching This | First Time Reaction\nThis Song Hits Different At 3AM"}
+              />
+            </div>
+          )}
         </form>
 
         {error && <p className="error">{error}</p>}
@@ -231,6 +392,52 @@ export default function App() {
                 <button onClick={() => copy("tags", out.hashtags.join(" "))}>{flash === "tags" ? "Copied ✓" : "Copy hashtags"}</button>
               </div>
             </div>
+
+            <section className="glass panel relative">
+              <ShineBorder shineColor={["#ffd28a", "#ff6a3d"]} borderWidth={1} duration={14} />
+              <h2>Titles, best first</h2>
+              <ol className="titles">
+                {out.titles.map((t, i) => {
+                  const info = out.title_info?.[i] || {};
+                  return (
+                    <li key={i} className={i === idx ? "cur" : ""}>
+                      <span className="score" title="Average of curiosity, clarity and keyword scores">{info.score ?? "–"}</span>
+                      <div className="t-body">
+                        <button type="button" className="t-text" onClick={() => setIdx(i)}>{t}</button>
+                        {info.reason && <small>{info.reason}</small>}
+                      </div>
+                      <span className={"chars" + (info.chars > 70 ? " over" : "")}>{info.chars ?? t.length}/70</span>
+                      <button type="button" className="mini-copy" onClick={() => copy("t" + i, t)} aria-label={`Copy title ${i + 1}`}>
+                        {flash === "t" + i ? "✓" : "Copy"}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+              <div className="ctx">
+                <span className={out.context?.facts ? "on" : ""}>{out.context?.facts ? "✓" : "–"} Topic facts</span>
+                <span className={out.context?.youtube ? "on" : ""}>{out.context?.youtube ? "✓" : "–"} YouTube data</span>
+                <span className={out.context?.style ? "on" : ""}>{out.context?.style ? "✓" : "–"} Your style</span>
+                {out.keyword && <span className="on">Keyword: {out.keyword}</span>}
+              </div>
+              {out.warnings?.length > 0 && (
+                <p className="warn">Couldn't fully meet: {out.warnings.join(" ")}</p>
+              )}
+            </section>
+
+            {out.competition?.length > 0 && (
+              <section className="glass panel relative">
+                <h2>Already ranking on YouTube</h2>
+                <ul className="comp">
+                  {out.competition.map((v) => (
+                    <li key={v.url}>
+                      <a href={v.url} target="_blank" rel="noreferrer">{v.title}</a>
+                      <small>{v.channel} · {Intl.NumberFormat("en", { notation: "compact" }).format(v.views)} views</small>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <section className="glass panel relative">
               <ShineBorder shineColor={["#ffd28a", "#ff6a3d"]} borderWidth={1} duration={14} />
