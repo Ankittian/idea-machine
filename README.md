@@ -44,6 +44,18 @@ Each title is scored and shown with its character count. The page also shows whi
 | :---: | :---: |
 | <img src="docs/film-mode.jpg" alt="Film mode with movie posters" width="520"> | <img src="docs/mobile.jpg" alt="Mobile layout" width="220"> |
 
+## My Approach to the Problem:
+
+**How I built it.** A FastAPI backend and a React + Vite frontend. The backend collects facts first (iTunes or TMDB for the topic, optionally the YouTube Data API for what already ranks), then asks the model for 10 scored title candidates. It ranks them locally, checks length and keyword rules, keeps the top 5 with variety, and retries once if validation fails. Providers are pluggable, so Gemini, OpenAI, Anthropic, Groq, OpenRouter and Ollama all work through the same adapter.
+
+**Tools I used.** Claude Code for pair-building, Gemini as the default model, Tailwind v4 with Magic UI components for the glass look, Playwright with Edge for screenshots and layout checks, and Vercel for hosting.
+
+**What I plan add next.**
+- Thumbnail text ideas alongside the titles
+- Save and compare past generations
+- Use real click-through data from the channel to re-weight the title scores
+- Streaming output so results appear as they are written
+
 ## Installation
 
 Requires **Python 3.10+** and **Node 20.11+**.
