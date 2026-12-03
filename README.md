@@ -4,6 +4,8 @@
 
 **Type a song or film. Get YouTube titles, a description and hashtags.**
 
+### [Live demo: idea-machine-one.vercel.app](https://idea-machine-one.vercel.app)
+
 <img src="docs/hero-song.jpg" alt="Idea Machine home screen" width="860">
 
 </div>
